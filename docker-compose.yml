@@ -13,6 +13,14 @@ services:
       --allowed-hosts '*'"
     ports: ["5000:5000"]
     volumes: [mlflow-data:/mlflow]
+    # Healthy once the tracking server answers. start_period is long because the
+    # container pip-installs MLflow on first start.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 120s
 
   api:
     build:
@@ -23,7 +31,17 @@ services:
       FRAUD_MODEL_SOURCE: ${FRAUD_MODEL_SOURCE:-registry}
     ports: ["8000:8000"]
     volumes: [./data/predictions:/app/data/predictions]
-    depends_on: [mlflow]
+    # Start the API only after MLflow is healthy, so the first model load can reach
+    # the registry. (The API also retries the load, see FRAUD_LOAD_RETRIES.)
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
 
   prometheus:
     image: prom/prometheus:v2.53.0
