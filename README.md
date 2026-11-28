@@ -107,6 +107,34 @@ curl -X POST localhost:8000/predict -H "Content-Type: application/json" \
   -d "{\"transactions\": [$(python -c "import pandas as p,json;print(json.dumps(p.read_csv('data/processed/test.csv').drop(columns='Class').iloc[0].to_dict()))")]}"
 ```
 
+### API settings and health checks
+
+The API reads these environment variables (set them under `api.environment` in
+`docker-compose.yml`, or before `uvicorn` when running locally):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `FRAUD_MODEL_SOURCE` | `registry` | `registry` loads `fraud-detector@champion` from MLflow; `dummy` serves a fixed 1% model (no MLflow needed) |
+| `MLFLOW_TRACKING_URI` | `http://localhost:5000` | Where the model registry lives |
+| `FRAUD_LOAD_RETRIES` | `5` | Model load attempts at startup (the API can start before MLflow is ready) |
+| `FRAUD_LOAD_RETRY_DELAY` | `2` | Seconds before the first retry; doubles after each failure |
+| `FRAUD_LOG_LEVEL` | `INFO` | Log level for the API's request and error logs |
+
+`GET /health` returns `{"status": "ok", "model_version": "3"}` when a model is loaded.
+If loading failed, it returns `"status": "no_model"` plus an `error` field with the
+reason, for example that no model has the `champion` alias yet. Train and register a
+model, then `curl -X POST localhost:8000/reload`.
+
+In the compose stack, the `mlflow` and `api` containers have healthchecks and the API
+starts only once MLflow is healthy. `docker compose ps` shows `(healthy)` next to each
+once it is ready; the first start takes a minute or two while MLflow installs. The API
+container runs as an unprivileged user (`appuser`), not root.
+
+Every response carries an `X-Request-ID` header (yours, if you sent one) that matches
+the API's log line for that request. Requests that break the schema get a 422 whose
+`error` field names the bad columns, and are counted in the Prometheus metric
+`fraud_schema_violations_total`.
+
 ## Tests
 
 ```bash
