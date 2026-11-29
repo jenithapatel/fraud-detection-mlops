@@ -1,5 +1,5 @@
 # Shortcuts. Windows users: run the command after each colon line directly.
-.PHONY: setup data train up down test lint baseline drift report
+.PHONY: setup data train up down test lint baseline drift report bench
 
 setup:      ## install everything + enable the commit hook
 	pip install -r requirements-dev.txt
@@ -32,3 +32,6 @@ drift:      ## make drifted datasets and send them to the API
 
 report:     ## Evidently drift report -> reports/drift_report.html
 	python -m fraud.monitoring.drift_report
+
+bench:      ## /predict latency p50/p95/p99 for batches of 1 and 1000 (needs a loaded model)
+	python -m fraud.serving.benchmark

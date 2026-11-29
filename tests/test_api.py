@@ -134,3 +134,55 @@ def test_health_explains_failed_load(monkeypatch):
 
 def test_health_has_no_error_when_loaded(client):
     assert "error" not in client.get("/health").json()
+
+
+def test_reload_picks_up_new_champion(client, monkeypatch):
+    """After retraining, POST /reload must switch the API to the new model version."""
+    from fraud.serving import app as app_module
+    from fraud.serving.model_loader import DummyModel, LoadedModel
+
+    assert client.get("/health").json()["model_version"] == "dummy"
+    monkeypatch.setattr(app_module, "load_model", lambda: LoadedModel(DummyModel(), "2", 0.3))
+    body = client.post("/reload").json()
+    assert body == {"status": "ok", "model_version": "2"}
+
+
+def test_reload_recovers_after_failed_start(monkeypatch, fake_transactions):
+    """Start with no model (registry empty), register one, reload, then predict."""
+    from fraud.serving import app as app_module
+    from fraud.serving.model_loader import DummyModel, LoadedModel
+
+    def empty_registry():
+        raise LookupError("no champion yet")
+
+    monkeypatch.setattr(app_module, "load_model", empty_registry)
+    monkeypatch.setenv("FRAUD_LOAD_RETRIES", "1")
+    with TestClient(app_module.app) as c:
+        assert c.get("/health").json()["status"] == "no_model"
+        monkeypatch.setattr(app_module, "load_model", lambda: LoadedModel(DummyModel(), "1", 0.5))
+        assert c.post("/reload").json()["status"] == "ok"
+        rows = fake_transactions[config.FEATURES].head(1).to_dict(orient="records")
+        assert c.post("/predict", json={"transactions": rows}).status_code == 200
+
+
+def test_batch_of_1000_rows(client, fake_transactions):
+    """A full 1,000-row batch is scored in one call and every row is logged."""
+    import pandas as pd
+
+    rows = fake_transactions[config.FEATURES].to_dict(orient="records")
+    assert len(rows) == 1000
+    resp = client.post("/predict", json={"transactions": rows})
+    assert resp.status_code == 200
+    preds = resp.json()["predictions"]
+    assert len(preds) == 1000
+    assert all(0 <= p["fraud_probability"] <= 1 for p in preds)
+    logged = pd.read_csv(config.PREDICTION_LOG_PATH)
+    assert len(logged) == 1000
+    assert list(logged.columns[: len(config.FEATURES)]) == config.FEATURES
+
+
+def test_batch_over_limit_rejected(client, fake_transactions):
+    """The request schema caps a batch at 5,000 rows; larger batches get a 422."""
+    row = fake_transactions[config.FEATURES].iloc[0].to_dict()
+    resp = client.post("/predict", json={"transactions": [row] * 5001})
+    assert resp.status_code == 422
