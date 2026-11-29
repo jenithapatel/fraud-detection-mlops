@@ -163,3 +163,26 @@ def test_reload_recovers_after_failed_start(monkeypatch, fake_transactions):
         assert c.post("/reload").json()["status"] == "ok"
         rows = fake_transactions[config.FEATURES].head(1).to_dict(orient="records")
         assert c.post("/predict", json={"transactions": rows}).status_code == 200
+
+
+def test_batch_of_1000_rows(client, fake_transactions):
+    """A full 1,000-row batch is scored in one call and every row is logged."""
+    import pandas as pd
+
+    rows = fake_transactions[config.FEATURES].to_dict(orient="records")
+    assert len(rows) == 1000
+    resp = client.post("/predict", json={"transactions": rows})
+    assert resp.status_code == 200
+    preds = resp.json()["predictions"]
+    assert len(preds) == 1000
+    assert all(0 <= p["fraud_probability"] <= 1 for p in preds)
+    logged = pd.read_csv(config.PREDICTION_LOG_PATH)
+    assert len(logged) == 1000
+    assert list(logged.columns[: len(config.FEATURES)]) == config.FEATURES
+
+
+def test_batch_over_limit_rejected(client, fake_transactions):
+    """The request schema caps a batch at 5,000 rows; larger batches get a 422."""
+    row = fake_transactions[config.FEATURES].iloc[0].to_dict()
+    resp = client.post("/predict", json={"transactions": [row] * 5001})
+    assert resp.status_code == 422
