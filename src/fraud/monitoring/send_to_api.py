@@ -16,6 +16,11 @@ from fraud.models.metrics import pr_auc
 
 
 def main() -> None:
+    """Send a CSV to /predict in batches and print the result.
+
+    Reports 422 rejections (schema-change scenarios) instead of failing; any other HTTP error
+    still raises.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("csv")
     parser.add_argument("--url", default=os.getenv("FRAUD_API_URL", "http://localhost:8000"))

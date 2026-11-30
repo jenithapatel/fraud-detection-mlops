@@ -62,6 +62,7 @@ SCENARIOS = {
 
 
 def main() -> None:
+    """Write one drifted copy of the clean test set per scenario to data/drift/."""
     test = pd.read_csv(config.TEST_PATH)
     config.DRIFT_DIR.mkdir(parents=True, exist_ok=True)
     for name, fn in SCENARIOS.items():
