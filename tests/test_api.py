@@ -186,3 +186,19 @@ def test_batch_over_limit_rejected(client, fake_transactions):
     row = fake_transactions[config.FEATURES].iloc[0].to_dict()
     resp = client.post("/predict", json={"transactions": [row] * 5001})
     assert resp.status_code == 422
+
+
+def test_schema_violation_series_exists_at_zero_before_any_422():
+    """The counter must be exported from startup so Prometheus can see it grow from 0.
+
+    Runs in a fresh interpreter so no other test can have incremented it first.
+    """
+    import subprocess
+    import sys
+
+    code = (
+        "from prometheus_client import REGISTRY; import fraud.serving.app; "
+        "print(REGISTRY.get_sample_value('fraud_schema_violations_total', {'path': '/predict'}))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip().splitlines()[-1] == "0.0"

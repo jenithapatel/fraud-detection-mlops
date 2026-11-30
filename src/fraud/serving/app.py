@@ -46,6 +46,10 @@ MODEL_LOADED = Gauge("fraud_model_loaded", "1 if a model is loaded, else 0")
 SCHEMA_VIOLATIONS = Counter(
     "fraud_schema_violations_total", "Requests rejected with 422 (schema violation)", ["path"]
 )
+# Create the /predict series at 0 right away. A labelled counter only appears in /metrics
+# after its first increment, and Prometheus's increase() ignores a series' first sample,
+# so without this the very first burst of 422s would never trigger SchemaViolationsDetected.
+SCHEMA_VIOLATIONS.labels(path="/predict")
 
 
 def _try_load() -> bool:
