@@ -42,3 +42,20 @@ Screenshots, in the order of the story:
 
 The clean-state screenshots were taken after the drift run, so the drift-over-time panel in them
 shows the whole cycle: drift, alert, recovery.
+
+## Schema changes: alert on the 422 counter
+
+Dropped or renamed columns (`schema_drop_v14`, `schema_rename_amount`) are rejected by the API
+with a 422 before they reach the model, so Evidently never sees them. They are caught by the
+`fraud_schema_violations_total` counter instead:
+
+- Alert `SchemaViolationsDetected` fires when any request is rejected in a 5 minute window.
+  The clean baseline has zero rejections, so there is no noise to tune around.
+- The Grafana dashboard has a "Schema rejections (range)" tile and a "Schema rejections (422)"
+  panel with 422s per minute.
+- Verified live: after clean traffic the alert was inactive. Sending `schema_rename_amount.csv`
+  (56,746 rows, all rejected) fired `SchemaViolationsDetected` within about a minute.
+- The counter is created at 0 when the API starts (`app.py`). Without that, Prometheus ignores
+  the first sample of a new series and the first burst of 422s would never fire the alert.
+
+Screenshots: `schema_alert_firing.png` (Prometheus Alerts) and `schema_dashboard.png` (Grafana).
