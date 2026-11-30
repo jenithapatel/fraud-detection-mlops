@@ -28,6 +28,19 @@ groups:
         annotations:
           summary: "API is running without a model"
 
+  - name: fraud-schema
+    rules:
+      - alert: SchemaViolationsDetected
+        # Dropped or renamed columns never reach the model or the prediction log, so
+        # Evidently cannot see them; the API's 422 counter is the only signal.
+        # The clean baseline has zero violations (docs/monitoring_baseline.md), so any
+        # rejected request in 5 minutes means an upstream producer changed its payload.
+        expr: sum(increase(fraud_schema_violations_total[5m])) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | humanize }} requests rejected with 422 in 5 minutes (schema change upstream?)"
+
   - name: fraud-drift
     rules:
       - alert: DataDriftDetected
