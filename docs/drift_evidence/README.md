@@ -57,5 +57,3 @@ with a 422 before they reach the model, so Evidently never sees them. They are c
   (56,746 rows, all rejected) fired `SchemaViolationsDetected` within about a minute.
 - The counter is created at 0 when the API starts (`app.py`). Without that, Prometheus ignores
   the first sample of a new series and the first burst of 422s would never fire the alert.
-
-Screenshots: `schema_alert_firing.png` (Prometheus Alerts) and `schema_dashboard.png` (Grafana).

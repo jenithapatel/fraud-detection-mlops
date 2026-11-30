@@ -56,8 +56,7 @@ these into the team deck. Every number comes from `docs/monitoring_baseline.md` 
 Use side by side, from `docs/drift_evidence/`:
 - Before: `grafana_clean_top.png` (drift tile 0.0%) and `prometheus_alert_resolved.png`.
 - After: `grafana_after_top.png` (drift tile 93.3%) and `prometheus_alert_firing.png`.
-- Backup slide: `evidently_out_of_range.png` (28 of 30 columns drifted) and the schema
-  screenshots `schema_alert_firing.png`, `schema_dashboard.png`.
+- Backup slide: `evidently_out_of_range.png` (28 of 30 columns drifted).
 
 **Say:** "Same pipeline, same dashboard: clean traffic is green, corrupted traffic fires the alert within a minute."
 
