@@ -25,6 +25,10 @@ PUSHGATEWAY_URL = os.getenv("FRAUD_PUSHGATEWAY_URL", "http://localhost:9091")
 
 
 def build_report(reference: pd.DataFrame, current: pd.DataFrame):
+    """Compare `current` against `reference` with Evidently's data-drift preset.
+
+    Returns the Evidently snapshot, which can be saved as HTML or read with `drift_share`.
+    """
     report = Report([DataDriftPreset()])
     return report.run(current_data=current, reference_data=reference)
 
@@ -58,6 +62,11 @@ def push_drift_share(share: float, url: str = PUSHGATEWAY_URL) -> bool:
 
 
 def main() -> None:
+    """Build the drift report from the latest predictions, save it and push the drift share.
+
+    Exits with code 1 when the drifted-column share reaches the threshold, so a cron job or
+    Airflow task can alert on it.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--last", type=int, default=5000, help="most recent predictions to check")
     parser.add_argument("--threshold", type=float, default=0.03, help="drifted-column share alarm")
