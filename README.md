@@ -135,6 +135,19 @@ the API's log line for that request. Requests that break the schema get a 422 wh
 `error` field names the bad columns, and are counted in the Prometheus metric
 `fraud_schema_violations_total`.
 
+### Latency
+
+Measure `/predict` latency against the running stack with `make bench` (needs a
+loaded model). Measured on a laptop with the XGBoost champion:
+
+| Batch size | p50 | p95 | p99 |
+|---|---|---|---|
+| 1 transaction | 2.7 ms | 3.2 ms | 3.7 ms |
+| 1,000 transactions | 64.6 ms | 72.5 ms | 95.9 ms |
+
+These are client-side round trips (HTTP + JSON + model). Screenshots and details are in
+`docs/serving_evidence/`.
+
 ## Tests
 
 ```bash
