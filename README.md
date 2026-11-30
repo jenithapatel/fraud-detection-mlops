@@ -135,6 +135,19 @@ the API's log line for that request. Requests that break the schema get a 422 wh
 `error` field names the bad columns, and are counted in the Prometheus metric
 `fraud_schema_violations_total`.
 
+### Latency
+
+Measure `/predict` latency against the running stack with `make bench` (needs a
+loaded model). Measured on a laptop with the XGBoost champion:
+
+| Batch size | p50 | p95 | p99 |
+|---|---|---|---|
+| 1 transaction | 2.7 ms | 3.2 ms | 3.7 ms |
+| 1,000 transactions | 64.6 ms | 72.5 ms | 95.9 ms |
+
+These are client-side round trips (HTTP + JSON + model). Screenshots and details are in
+`docs/serving_evidence/`.
+
 ## Tests
 
 ```bash
@@ -142,6 +155,33 @@ ruff check . && pytest -q
 ```
 
 CI (GitHub Actions) runs lint, tests and a Docker build on every PR.
+
+## Troubleshooting
+
+**`ModuleNotFoundError: No module named 'fraud'` from `pytest` or `uvicorn`.**
+With conda installed, conda's `base` environment can stay ahead of `.venv` on your
+`PATH` (your prompt shows both `(.venv) (base)`), so `pytest` and `uvicorn` run from
+conda, which doesn't have the project installed. Either run `conda deactivate` before
+`source .venv/bin/activate`, or call the tools through the venv's Python:
+`python -m pytest -q`, `python -m uvicorn fraud.serving.app:app --reload`.
+
+**`dvc pull` fails with `module 'lib' has no attribute 'GEN_EMAIL'`.**
+The Google Drive plugin pulls in an old `pyOpenSSL` that breaks with newer
+`cryptography`. Upgrade it, then pull again (pip warns about pydrive2's version pin,
+but the download works):
+
+```bash
+pip install -U pyopenssl
+dvc pull
+```
+
+**`curl: (56) Recv failure: Connection reset by peer` right after `docker compose up`.**
+The API is still starting. With no model registered yet it retries the model load for
+about 30 seconds before it starts serving. Wait until `docker compose ps` shows the
+`api` container as `(healthy)`.
+
+**`hint: The '.githooks/commit-msg' hook was ignored because it's not set as executable`.**
+Run `chmod +x .githooks/commit-msg` once in your clone.
 
 ## Contributions
 
