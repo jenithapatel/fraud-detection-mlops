@@ -70,8 +70,8 @@ FLAML candidates (#6) now compete in the same task.
    service account with a Shared Drive, or a cloud bucket (GCS or S3), so CI can also
    `dvc pull` and run the pipeline on real data.
 3. **Airflow runs on one machine and only on demand.** Airflow pins its own dependency
-   versions, which clashed with MLflow, FLAML and Evidently. We isolated the project in its
-   own virtualenv inside the image. `airflow standalone` uses SQLite and runs only when
+   versions, and installing MLflow, FLAML and Evidently next to them risked conflicts. We
+   avoided that by giving the project its own virtualenv inside the image. `airflow standalone` uses SQLite and runs only when
    triggered by hand. Future work: a production deployment (Postgres metadata DB, Celery or
    Kubernetes executor), scheduled retraining, and triggering the DAG from Devyani's
    `DataDriftDetected` alert through an Alertmanager webhook. Also make the ingest checks a
