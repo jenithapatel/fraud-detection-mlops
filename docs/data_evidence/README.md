@@ -54,3 +54,25 @@ This run used the scaffold's baseline logistic regression. Akshaj's XGBoost and
 FLAML candidates (#6) now compete in the same task.
 
 ![fraud-detector v1 with the champion alias and threshold/semver tags](mlflow_champion.png)
+
+## Challenges and future work
+
+1. **Data versioning failed silently.** DVC's gitignore matcher read `data/raw/*` as
+   ignoring the `data/raw` folder itself, so DVC never saw `creditcard.csv.dvc`.
+   `dvc push` printed "Everything is up to date" while uploading nothing, and real git
+   showed no problem. We caught it only by checking the remote with `dvc status -c`, then
+   ignored file types (`data/raw/*.csv`) instead. Future work: a CI check that fails if DVC
+   tracks no data, and `dvc status -c` before every release.
+2. **University accounts blocked the shared data remote.** Google blocked DVC's built-in
+   OAuth app for `@uchicago.edu` accounts. We created a UChicago-internal OAuth client, so
+   access is limited to the university and needs no Google verification. Each teammate
+   still has to get the client secret privately and set it locally. Future work: a
+   service account with a Shared Drive, or a cloud bucket (GCS or S3), so CI can also
+   `dvc pull` and run the pipeline on real data.
+3. **Airflow runs on one machine and only on demand.** Airflow pins its own dependency
+   versions, which clashed with MLflow, FLAML and Evidently. We isolated the project in its
+   own virtualenv inside the image. `airflow standalone` uses SQLite and runs only when
+   triggered by hand. Future work: a production deployment (Postgres metadata DB, Celery or
+   Kubernetes executor), scheduled retraining, and triggering the DAG from Devyani's
+   `DataDriftDetected` alert through an Alertmanager webhook. Also make the ingest checks a
+   formal data contract (Pandera or Great Expectations) shared with the API schema.
