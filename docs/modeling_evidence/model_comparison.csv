@@ -1,0 +1,4 @@
+Model,PR-AUC,Recall@P90,Threshold@P90
+xgboost_spw,0.882,0.8553,0.4312
+flaml_automl,0.871,0.8421,0.2202
+logreg_balanced,0.8139,0.8289,1.0
